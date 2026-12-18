@@ -2,9 +2,10 @@
  * react — React shell machinery for @userfiction/visual: IconBase (the
  * shared flat-design shell) and VisualIcon (registry-driven render-any).
  *
- * PER-ICON COMPONENTS live in the per-icon files (generic/*.ts, fantasy/*.ts)
- * — one file per icon exports the geometry (ICON_<NAME>), the string factory
- * (svg<Name>) AND its React component (<Name>Icon, built with
+ * PER-ICON COMPONENTS live in the per-icon files (fantasy/*.ts and the themed
+ * subsets — the GENERIC set migrated to @rightless/icons in R2, its visual
+ * files deleted) — one file per icon exports the geometry (ICON_<NAME>), the
+ * string factory (svg<Name>) AND its React component (<Name>Icon, built with
  * React.createElement so the per-icon file stays a .ts file). Those files
  * import THIS module's IconBase; there is no reverse import, so the layering
  * stays acyclic (machinery ← icons).
@@ -56,9 +57,10 @@ const DEFAULT_SIZE = 16;
  * family shell):
  *   - every icon draws on the same 24×24 grid (DEFAULT_VIEW_BOX) with
  *     SOLID-FILL geometry — fill="currentColor" + stroke="none" at the shell
- *     level matches the per-element attributes carried by every definition
- *     (generic/*.ts, fantasy/*.ts), so any two icons sit side by side and
- *     read as one family
+ *     level matches the per-element attributes carried by every themed
+ *     definition (fantasy/*.ts and the themed subsets — the generic set
+ *     migrated to @rightless/icons in R2), so any two icons sit side by
+ *     side and read as one family
  *   - color is NEVER baked in: currentColor inherits the text color of the
  *     surrounding control
  *   - decorative-by-default accessibility: aria-hidden + focusable=false —

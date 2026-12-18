@@ -40,7 +40,8 @@
         "release": "vite-node ../../../scripts/publish-safe.ts"
     },
     "dependencies": {
-        "@presource/core": "*"
+        "@presource/core": "*",
+        "@rightless/icons": "*"
     },
     "peerDependencies": {
         "react": "^18.2.0"

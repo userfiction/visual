@@ -1,29 +1,62 @@
 /**
- * builtins — every built-in icon factory keyed by its shared registry name.
+ * builtins — every built-in icon keyed by its shared registry name.
  *
  * This is the dynamic-discovery entry point: enumerating `svgIcons` gives
- * every built-in name AND its bound factory in one structure (the ui/
- * gallery renders from it, and tests iterate it). The generic and fantasy
- * sub-barrels are imported HERE — which is what performs every module's
- * registration side effect — so importing this map (or any barrel that
- * re-exports it) registers ALL built-ins into the shared registry.
+ * every built-in name AND its entry in one structure (the ui/ gallery
+ * renders from it, and tests iterate it). TWO VALUE KINDS live in the map
+ * (R2 generic migration — the value type is the SvgIconEntry union below):
  *
- * Registration visibility trade-off (see also ../svg-icon.ts): names are
- * only resolvable via svgIcon(name)/VisualIcon(name) once their module has
- * loaded — the tree-shakable path is a direct per-icon import
+ *   • GENERIC (23 names, map head): @rightless/icons REACT COMPONENTS
+ *     (CheckIcon, PauseIcon, …) — visual no longer owns their geometry; the
+ *     per-icon visual files were DELETED. They register in @rightless's own
+ *     registry, NOT visual's iconRegistry — so svgIcon('check')/
+ *     VisualIcon('check') no longer resolve; the gallery stringifies the
+ *     components via renderToStaticMarkup (ui/main.ts GENERIC branch).
+ *   • THEMED (fantasy/flags/animals/fruits/nature): visual's SvgIconFactory
+ *     string factories. Their sub-barrels are imported HERE — which performs
+ *     every module's registration side effect — so importing this map (or
+ *     any barrel that re-exports it) registers all THEMED built-ins into
+ *     visual's shared registry.
+ *
+ * Registration visibility trade-off (see also ../svg-icon.ts): themed names
+ * are only resolvable via svgIcon(name)/VisualIcon(name) once their module
+ * has loaded — the tree-shakable path is a direct per-icon import
  * (e.g. `import { svgSword } from '@userfiction/visual'` pulls only
  * fantasy/sword.ts + the machinery); this map is the load-everything path.
  *
- * The flags/, animals/ and fruits/ sub-barrels are imported HERE too — same
- * side-effect registration contract, same per-icon file pattern.
- *
- * ORDER: generic set first (UI/utility glyphs), then the fantasy set, then
- * flags → animals → fruits → nature (the themed subsets) —
+ * ORDER: generic set first (UI/utility glyphs, now components), then the
+ * fantasy set, then flags → animals → fruits → nature (the themed subsets) —
  * Object.keys(svgIcons) is asserted in tests: preserve existing relative
  * order and append new species at the end of their themed block, updating
  * the exact registry contract alongside that deliberate catalog expansion.
  */
-import { svgCheck, svgClose, svgPlus, svgMinus, svgMenu, svgChevronDown, svgChevronUp, svgChevronLeft, svgChevronRight, svgArrowRight, svgPlay, svgPause, svgStop, svgHeart, svgStar, svgBook, svgBookmark, svgUser, svgHome, svgPin, svgTrash, svgSearch, svgDownload } from './generic';
+import type { FC } from 'react';
+import type { IconProps as RightlessIconProps } from '@rightless/icons';
+import {
+    ArrowRightIcon,
+    BookIcon,
+    BookmarkIcon,
+    CheckIcon,
+    ChevronDownIcon,
+    ChevronLeftIcon,
+    ChevronRightIcon,
+    ChevronUpIcon,
+    CloseIcon,
+    DownloadIcon,
+    HeartIcon,
+    HomeIcon,
+    MenuIcon,
+    MinusIcon,
+    PauseIcon,
+    PinIcon,
+    PlayIcon,
+    PlusIcon,
+    SearchIcon,
+    StarIcon,
+    StopIcon,
+    TrashIcon,
+    UserIcon,
+} from '@rightless/icons';
 import {
     svgSword,
     svgAxe,
@@ -173,30 +206,38 @@ import {
 } from './nature';
 import type { SvgIconFactory } from './svg-icon';
 
-export const svgIcons: { [name: string]: SvgIconFactory } = {    // ── generic ─────────────────────────────────────────────────────────────
-    check: svgCheck,
-    close: svgClose,
-    plus: svgPlus,
-    minus: svgMinus,
-    menu: svgMenu,
-    chevronDown: svgChevronDown,
-    chevronUp: svgChevronUp,
-    chevronLeft: svgChevronLeft,
-    chevronRight: svgChevronRight,
-    arrowRight: svgArrowRight,
-    play: svgPlay,
-    pause: svgPause,
-    stop: svgStop,
-    heart: svgHeart,
-    star: svgStar,
-    book: svgBook,
-    bookmark: svgBookmark,
-    user: svgUser,
-    home: svgHome,
-    pin: svgPin,
-    trash: svgTrash,
-    search: svgSearch,
-    download: svgDownload,
+/**
+ * The two map value kinds (see the header): themed entries are visual's
+ * string factories; generic entries are @rightless/icons React components
+ * (props = rightless's own IconProps — size + forwarded SVG attrs).
+ */
+export type SvgIconComponent = FC<RightlessIconProps>;
+export type SvgIconEntry = SvgIconFactory | SvgIconComponent;
+
+export const svgIcons: { [name: string]: SvgIconEntry } = {    // ── generic (@rightless/icons components, R2) ─────
+    check: CheckIcon,
+    close: CloseIcon,
+    plus: PlusIcon,
+    minus: MinusIcon,
+    menu: MenuIcon,
+    chevronDown: ChevronDownIcon,
+    chevronUp: ChevronUpIcon,
+    chevronLeft: ChevronLeftIcon,
+    chevronRight: ChevronRightIcon,
+    arrowRight: ArrowRightIcon,
+    play: PlayIcon,
+    pause: PauseIcon,
+    stop: StopIcon,
+    heart: HeartIcon,
+    star: StarIcon,
+    book: BookIcon,
+    bookmark: BookmarkIcon,
+    user: UserIcon,
+    home: HomeIcon,
+    pin: PinIcon,
+    trash: TrashIcon,
+    search: SearchIcon,
+    download: DownloadIcon,
     // ── fantasy ─────────────────────────────────────────────────────────────
     sword: svgSword,
     axe: svgAxe,

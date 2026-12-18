@@ -6,10 +6,17 @@
 //   svg-icon.ts     — string layer machinery (iconRegistry, svgIcon,
 //                     svgIconDataUri, createSvgIcon, flatPath)
 //   react.tsx       — React layer machinery (IconBase, VisualIcon, props)
-//   generic/        — GENERIC icon set, ONE .ts FILE PER ICON (check.ts,
-//                     close.ts, … ×23): each exports the ICON_<NAME>
-//                     geometry, the svg<Name> string factory and the
-//                     <Name>Icon React component; index.ts is the sub-barrel
+//   generic         — R2 MIGRATION: the 23 generic glyphs now live in
+//                     @rightless/icons (visual's generic/ files are DELETED).
+//                     The React-layer public names (CheckIcon, PauseIcon, …)
+//                     are re-exported from '@rightless/icons' below under
+//                     the SAME names so the surface keeps working; visual's
+//                     former generic svg<Name>/ICON_<NAME> string exports
+//                     are gone — import those from '@rightless/icons'
+//                     directly. Explicit NAMED re-exports (not `export *`)
+//                     because rightless also exports IconBase/IconProps,
+//                     which would collide with react.tsx's machinery names
+//                     and drop BOTH sides of every ambiguous star export.
 //   fantasy/        — FANTASY/RPG icon set, same per-icon pattern: weapons,
 //                     armor, alchemy, magic and loot ×30; complete ordered
 //                     catalog in fantasy/index.ts and builtins.ts
@@ -43,7 +50,33 @@
 
 export * from './svg-icon';
 export * from './react';
-export * from './generic';
+// Generic-set React components (R2 migration to @rightless/icons — the
+// public names CheckIcon/CloseIcon/… keep resolving through this barrel)
+export {
+    ArrowRightIcon,
+    BookIcon,
+    BookmarkIcon,
+    CheckIcon,
+    ChevronDownIcon,
+    ChevronLeftIcon,
+    ChevronRightIcon,
+    ChevronUpIcon,
+    CloseIcon,
+    DownloadIcon,
+    HeartIcon,
+    HomeIcon,
+    MenuIcon,
+    MinusIcon,
+    PauseIcon,
+    PinIcon,
+    PlayIcon,
+    PlusIcon,
+    SearchIcon,
+    StarIcon,
+    StopIcon,
+    TrashIcon,
+    UserIcon,
+} from '@rightless/icons';
 export * from './fantasy';
 export * from './flags';
 export * from './animals';

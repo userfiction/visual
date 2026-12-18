@@ -4,12 +4,14 @@
  * spread-props-after-defaults precedence, the registry-driven VisualIcon,
  * and per-component spot checks over the ONE-FILE-PER-ICON architecture.
  *
- * IMPORT SOURCES (post-restructure): per-icon components live in their own
- * files — CheckIcon in ./generic/check, CloseIcon in ./generic/close,
- * BookIcon in ./generic/book, DownloadIcon in ./generic/download,
- * SwordIcon in ./fantasy/sword, GemIcon in ./fantasy/gem — each built with
- * React.createElement(IconBase, …) so the per-icon files stay .ts. The
- * themed subsets (VISUAL-TESTS-2) follow the same contract: FlagIcon in
+ * IMPORT SOURCES (R2 generic migration): the GENERIC components + geometry
+ * come from '@rightless/icons' — CheckIcon, CloseIcon, BookIcon,
+ * DownloadIcon (stroke family shell) and their ICON_* constants; visual's
+ * generic/*.ts files are deleted. The THEMED per-icon components still live
+ * in their own files — SwordIcon in ./fantasy/sword, GemIcon in
+ * ./fantasy/gem — each built with React.createElement(IconBase, …) so the
+ * per-icon files stay .ts. The themed subsets (VISUAL-TESTS-2) follow the
+ * same contract: FlagIcon in
  * ./flags/flag, CatIcon in ./animals/cat (REWORKED in VISUAL-TESTS-4),
  * OwlIcon in ./animals/owl (VISUAL-TESTS-4), AppleIcon in ./fruits/apple
  * (REDESIGNED in the fruit pass — broad shoulders cresting over the top
@@ -23,11 +25,11 @@
  * machinery (IconBase/VisualIcon + IconProps types).
  *
  * IMPORT ORDER: ./builtins is imported FIRST among icon modules — loading
- * the svgIcons map performs the registration side effects for ALL 168
- * built-ins (builtins.ts pulls the generic/ + fantasy/ + flags/ + animals/
- * + fruits/ + nature/ sub-barrels — 23 generic + 30 fantasy + 8 flags +
- * 60 animals + 19 fruits + 28 nature; react.tsx does no registration of
- * its own), which is what
+ * the svgIcons map performs the registration side effects for ALL THEMED
+ * built-ins (builtins.ts pulls the fantasy/ + flags/ + animals/ + fruits/ +
+ * nature/ sub-barrels; the R2 generic entries are @rightless/icons
+ * components that register in RIGHTLESS's registry, not visual's — react.tsx
+ * does no registration of its own), which is what
  * VisualIcon resolves against at render time. LOAD-BEARING: svgIcons must
  * actually be USED
  * below — esbuild elides unused imports in TS files, which would skip the
@@ -68,16 +70,25 @@ import { render, screen } from '@testing-library/react';
 import React from 'react';
 import { describe, expect, it } from 'vitest';
 import { svgIcon } from './svg-icon';
-// FIRST: the built-in factory map import registers every name in the shared
-// registry (builtins.ts side effects via the generic/ + fantasy/ sub-barrels)
-// for VisualIcon lookups. LOAD-BEARING — see header note.
+import type { SvgIconFactory } from './svg-icon';
+// FIRST: the built-in factory map import registers every THEMED name in the
+// shared registry (builtins.ts side effects via the fantasy/ + flags/ +
+// animals/ + fruits/ + nature/ sub-barrels) for VisualIcon lookups.
+// LOAD-BEARING — see header note.
 import { svgIcons } from './builtins';
-// Per-icon files: each import performs that name's registration side effect
-// AND exports the geometry constant + the React component.
-import { ICON_CHECK, CheckIcon } from './generic/check';
-import { ICON_CLOSE, CloseIcon } from './generic/close';
-import { ICON_BOOK, BookIcon } from './generic/book';
-import { ICON_DOWNLOAD, DownloadIcon } from './generic/download';
+// R2 GENERIC MIGRATION: the generic per-icon files are deleted — CheckIcon/
+// CloseIcon/BookIcon/DownloadIcon and their ICON_* geometry constants now
+// come straight from '@rightless/icons' (stroke family, 24×24).
+import {
+    BookIcon,
+    CheckIcon,
+    CloseIcon,
+    DownloadIcon,
+    ICON_BOOK,
+    ICON_CHECK,
+    ICON_CLOSE,
+    ICON_DOWNLOAD,
+} from '@rightless/icons';
 import { ICON_SWORD, SwordIcon } from './fantasy/sword';
 import { ICON_GEM, GemIcon } from './fantasy/gem';
 // VISUAL-TESTS-2: themed-subset per-icon files (flags/, animals/, fruits/,
@@ -137,17 +148,23 @@ const serialized = (markup: string): string => {
     return probe.innerHTML;
 };
 
-// Hardcoded post-serialization innerHTML pins (jsdom: `…/>` → `…></path>`
-// and `…/>` → `…></circle>`, attribute order preserved) — probe-captured
-// exact values from Temp/visual/probe3.ts, serializer-independent.
-const CHECK_SERIALIZED =
-    '<path d="M9 16.2 4.8 12l-1.4 1.4L9 19 21 7l-1.4-1.4z" fill="currentColor" stroke="none"></path>';
+// Hardcoded post-serialization innerHTML pins. Generic pins (R2) are derived
+// from the @rightless/icons stroke geometry (definitions.ts: strokePath =
+// `<path d="…" fill="none" stroke="currentColor" stroke-width="2"
+// stroke-linecap="round" stroke-linejoin="round"/>`; jsdom/happy-dom
+// normalizes `…/>` → `…></path>`, attribute order preserved) — the
+// serialized(ICON_*) cross-checks below tie each literal to the imported
+// rightless constant through the same DOM machinery.
+const STROKE_ELEMENT = 'fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"';
+const CHECK_SERIALIZED = `<path d="M4 12 L10 18 L20 6" ${STROKE_ELEMENT}></path>`;
+const CLOSE_SERIALIZED = `<path d="M6 6l12 12M18 6L6 18" ${STROKE_ELEMENT}></path>`;
 const BOOK_SERIALIZED =
-    '<path d="M18 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2zM6 4h5v8l-2.5-1.5L6 12V4z" fill="currentColor" stroke="none"></path>';
-const CLOSE_SERIALIZED =
-    '<path d="M19 6.4 17.6 5 12 10.6 6.4 5 5 6.4 10.6 12 5 17.6 6.4 19 12 13.4 17.6 19 19 17.6 13.4 12z" fill="currentColor" stroke="none"></path>';
+    `<path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z" ${STROKE_ELEMENT}></path>` +
+    `<path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z" ${STROKE_ELEMENT}></path>`;
 const DOWNLOAD_SERIALIZED =
-    '<path d="M11 4h2v8h3l-4 4-4-4h3zM5 18h14v2H5z" fill="currentColor" stroke="none"></path>';
+    `<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" ${STROKE_ELEMENT}></path>` +
+    `<path d="M7 10l5 5 5-5" ${STROKE_ELEMENT}></path>` +
+    `<path d="M12 15V3" ${STROKE_ELEMENT}></path>`;
 // Sword (fantasy/sword.ts, FANTASY-REDRAW) = TWO evenodd path elements —
 // the main silhouette (blade with the transparent fuller slot + the two
 // grip-wrap notches) and the pommel RING (outer r 1.5 + r 0.65 hole) as a
@@ -255,8 +272,8 @@ const SUNFLOWER_SERIALIZED =
 const TULIP_SERIALIZED =
     '<path d="M6.6 3.4L8.6 5.4 10.3 3.4 12 5.4 13.7 3.4 15.4 5.4 17.4 3.4V9.4a5.4 4 0 0 1 -10.8 0zM10.35 6.4v6h.7v-6zM12.95 6.4v6h.7v-6zM11.4 13.4h1.2v7.8h-1.2zM11.3 17.6C8.6 15.4 6.2 15.6 4.6 17.4c2.6 2.6 5.4 2.2 6.7.2zM12.7 17.6c2.7-2.2 5.1-2 6.7-.2-2.6 2.6-5.4 2.2-6.7.2zM4.4 21.2h15.2v1h-15.2z" fill="currentColor" stroke="none"></path>';
 
-describe('CheckIcon (per-icon file, IconBase shell defaults)', () => {
-    it('renders the shared flat-design shell with decorative-by-default a11y', () => {
+describe('CheckIcon (@rightless/icons component, IconBase stroke shell)', () => {
+    it('renders the shared stroke shell with decorative-by-default a11y', () => {
         const { container } = render(<CheckIcon />);
         const svg = container.querySelector('svg[data-icon="check"]');
         expect(svg).not.toBeNull();
@@ -265,16 +282,20 @@ describe('CheckIcon (per-icon file, IconBase shell defaults)', () => {
         expect(el.getAttribute('width')).toBe('16');
         expect(el.getAttribute('height')).toBe('16');
         expect(el.getAttribute('viewBox')).toBe('0 0 24 24');
-        // Flat shell matches the per-element definition attributes
-        expect(el.getAttribute('fill')).toBe('currentColor');
-        expect(el.getAttribute('stroke')).toBe('none');
+        // Stroke shell (R2): no fill, currentColor stroke at weight 2 —
+        // matches the per-element definition attributes from rightless
+        expect(el.getAttribute('fill')).toBe('none');
+        expect(el.getAttribute('stroke')).toBe('currentColor');
+        expect(el.getAttribute('stroke-width')).toBe('2');
+        expect(el.getAttribute('stroke-linecap')).toBe('round');
+        expect(el.getAttribute('stroke-linejoin')).toBe('round');
         // Decorative-by-default accessibility (controls own the names)
         expect(el.getAttribute('aria-hidden')).toBe('true');
         expect(el.getAttribute('focusable')).toBe('false');
-        // Geometry: exactly the ICON_CHECK definition from generic/check.ts
-        // (hardcoded literal pin)
+        // Geometry: exactly the rightless ICON_CHECK definition
+        // (hardcoded literal pin derived from @rightless/icons definitions)
         expect(el.innerHTML).toBe(CHECK_SERIALIZED);
-        // …and the per-icon constant normalizes to the same exact string
+        // …and the imported rightless constant normalizes to the same string
         expect(el.innerHTML).toBe(serialized(ICON_CHECK));
     });
 
@@ -314,16 +335,27 @@ describe('CloseIcon (spread props land AFTER the shell defaults)', () => {
 });
 
 describe('VisualIcon (registry-driven render-any)', () => {
-    it('renders a registered name through the shared registry', () => {
-        // svgIcons was imported (and used) — 'check' is registered by now
-        const { container } = render(<VisualIcon name="check" />);
-        const el = container.querySelector('svg[data-icon="check"]') as SVGSVGElement;
-        expect(el.innerHTML).toBe(CHECK_SERIALIZED);
+    it('renders a registered themed name through the shared registry', () => {
+        // svgIcons was imported (and used) — 'sword' is registered by now.
+        // R2: themed names are the registry round-trips now (the generic
+        // names left visual's registry — see the next test).
+        const { container } = render(<VisualIcon name="sword" />);
+        const el = container.querySelector('svg[data-icon="sword"]') as SVGSVGElement;
+        expect(el.innerHTML).toBe(SWORD_SERIALIZED);
+        expect(el.innerHTML).toBe(serialized(ICON_SWORD));
         // Cross-layer pin: the registry entry VisualIcon reads produces the
         // exact same string markup as the builtins.ts factory for that name.
-        // svgIcons stores createSvgIcon's BOUND factory, so ONE call renders
-        // (probe-verified: typeof svgIcons.check() === 'string').
-        expect(svgIcon('check')).toBe(svgIcons.check());
+        // Themed entries stay createSvgIcon BOUND factories, so ONE call
+        // renders (R2 left the themed map values untouched).
+        expect(svgIcon('sword')).toBe((svgIcons.sword as SvgIconFactory)());
+    });
+
+    it('renders nothing for a generic name after the R2 migration', () => {
+        // 'check' migrated to @rightless/icons — nothing registers the
+        // generic names in visual's iconRegistry anymore, so VisualIcon
+        // takes the unknown-name path: null, never an empty <svg> shell.
+        const { container } = render(<VisualIcon name="check" />);
+        expect(container.innerHTML).toBe('');
     });
 
     it('renders a themed-subset name through the live registry (checkeredFlag)', () => {
@@ -588,7 +620,7 @@ describe('flags uplift React coverage (FLAGS-PRODUCTION)', () => {
         expect(el.innerHTML).toBe(serialized(ICON_CEREMONIAL_BANNER));
         // Cross-layer pin: the registry entry VisualIcon reads produces
         // the exact same string markup as the builtins.ts factory.
-        expect(svgIcon('ceremonialBanner')).toBe(svgIcons.ceremonialBanner());
+        expect(svgIcon('ceremonialBanner')).toBe((svgIcons.ceremonialBanner as SvgIconFactory)());
     });
 });
 

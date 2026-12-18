@@ -61,13 +61,17 @@
  *      after 'bunting' (ceremonialBanner the flags tail). The nature
  *      sky subset grew 7 → 30 — sunset … aurora append after
  *      'lightning'; 'aurora' is the map tail.
- *   2. EVERY factory renders the flat-design shell: starts with `<svg `,
- *      ends with `</svg>`, carries the xmlns declaration, per-element flat
- *      attributes fill="currentColor" stroke="none", and NO gradient or
- *      stroke-family markup (solid fills only).
- *   3. EVERY factory delegates to svgIcon(name) — the registration side
+ *   2. EVERY THEMED factory renders the flat-design shell: starts with
+ *      `<svg `, ends with `</svg>`, carries the xmlns declaration,
+ *      per-element flat attributes fill="currentColor" stroke="none", and
+ *      NO gradient or stroke-family markup (solid fills only). R2: the 23
+ *      generic entries are @rightless/icons COMPONENTS (not factories) —
+ *      pinned by reference identity in their own test instead.
+ *   3. EVERY themed factory delegates to svgIcon(name) — the registration side
  *      effect is real and the two paths produce byte-identical strings.
- *   4. Exact full strings for the generic trio: check / plus / menu.
+ *   4. The generic set is pinned by IDENTITY (R2 migration): svgIcons[name]
+ *      IS the @rightless/icons component for all 23 generic names — visual
+ *      owns no generic geometry to string-pin anymore.
  *   5. Exact full strings for the fantasy trio: sword / gem / crown
  *      (FANTASY-REDRAW — sword's pommel is now a separate evenodd PATH
  *      ring element whose overlap with the grip unions across elements;
@@ -200,7 +204,38 @@
  */
 import { describe, expect, it } from 'vitest';
 import { svgIcon } from './svg-icon';
+import type { SvgIconFactory } from './svg-icon';
 import { svgIcons } from './builtins';
+// R2 GENERIC MIGRATION: the 23 generic map entries are now @rightless/icons
+// React components (visual's generic/*.ts files are deleted) — the identity
+// pins below assert svgIcons[name] IS the rightless component for every
+// generic name, and the flat-shell/delegation loop covers the THEMED entries
+// only (components are not string factories).
+import {
+    ArrowRightIcon,
+    BookIcon,
+    BookmarkIcon,
+    CheckIcon,
+    ChevronDownIcon,
+    ChevronLeftIcon,
+    ChevronRightIcon,
+    ChevronUpIcon,
+    CloseIcon,
+    DownloadIcon,
+    HeartIcon,
+    HomeIcon,
+    MenuIcon,
+    MinusIcon,
+    PauseIcon,
+    PinIcon,
+    PlayIcon,
+    PlusIcon,
+    SearchIcon,
+    StarIcon,
+    StopIcon,
+    TrashIcon,
+    UserIcon,
+} from '@rightless/icons';
 // ICON_LIGHTNING (nature/lightning.ts): kept as an independent module
 // probe inside the geometry/round-trip tests below (no longer the map
 // tail — 'aurora' is LAST after the SKY-PRODUCTION wave).
@@ -210,13 +245,46 @@ import { ICON_LIGHTNING } from './nature/lightning';
 // content) — byte-exact by construction, no hand-copied probe string.
 import { ICON_AURORA } from './nature/aurora';
 
+// The 23 generic names (R2): map-head block, @rightless/icons COMPONENTS.
+const GENERIC_NAMES: string[] = [
+    'check', 'close', 'plus', 'minus', 'menu', 'chevronDown', 'chevronUp', 'chevronLeft', 'chevronRight',
+    'arrowRight', 'play', 'pause', 'stop', 'heart', 'star', 'book', 'bookmark', 'user', 'home', 'pin', 'trash',
+    'search', 'download',
+];
+
+// One exact identity pin per generic name: the map entry IS the component
+// imported from '@rightless/icons' (reference equality — the strongest
+// possible "sourced from @rightless/icons" proof).
+const GENERIC_COMPONENTS: Array<[string, unknown]> = [
+    ['check', CheckIcon],
+    ['close', CloseIcon],
+    ['plus', PlusIcon],
+    ['minus', MinusIcon],
+    ['menu', MenuIcon],
+    ['chevronDown', ChevronDownIcon],
+    ['chevronUp', ChevronUpIcon],
+    ['chevronLeft', ChevronLeftIcon],
+    ['chevronRight', ChevronRightIcon],
+    ['arrowRight', ArrowRightIcon],
+    ['play', PlayIcon],
+    ['pause', PauseIcon],
+    ['stop', StopIcon],
+    ['heart', HeartIcon],
+    ['star', StarIcon],
+    ['book', BookIcon],
+    ['bookmark', BookmarkIcon],
+    ['user', UserIcon],
+    ['home', HomeIcon],
+    ['pin', PinIcon],
+    ['trash', TrashIcon],
+    ['search', SearchIcon],
+    ['download', DownloadIcon],
+];
+
 // ── exact expected strings (probe-verified full outputs) ────────────────────
-const CHECK =
-    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="1em" height="1em" fill="currentColor"><path d="M9 16.2 4.8 12l-1.4 1.4L9 19 21 7l-1.4-1.4z" fill="currentColor" stroke="none"/></svg>';
-const PLUS =
-    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="1em" height="1em" fill="currentColor"><path d="M11 5h2v6h6v2h-6v6h-2v-6H5v-2h6z" fill="currentColor" stroke="none"/></svg>';
-const MENU =
-    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="1em" height="1em" fill="currentColor"><path d="M4 6h16v2H4zM4 11h16v2H4zM4 16h16v2H4z" fill="currentColor" stroke="none"/></svg>';
+// R2: the former CHECK/PLUS/MENU generic full-string pins are GONE with the
+// migrated geometry — visual owns no generic geometry to pin; the generic
+// contract is now the component identity pins (GENERIC_COMPONENTS above).
 // Fantasy trio (FANTASY-REDRAW). sword = TWO evenodd path elements — the
 // main silhouette (blade with the transparent 1.1-wide fuller slot + the
 // TWO full-width grip-wrap notches) and the pommel RING (outer r 1.5 +
@@ -728,8 +796,27 @@ describe('svgIcons built-in set', () => {
         ]);
     });
 
-    it('renders every icon on the flat-design shell and delegates to svgIcon byte-identically', () => {
-        for (const [name, factory] of Object.entries(svgIcons)) {
+    it('binds every generic name to its @rightless/icons React component (R2 identity pins)', () => {
+        // Reference equality per name: the map entry IS the component the
+        // package imports from '@rightless/icons' — nothing in visual
+        // fabricates or wraps generic geometry anymore. The pin list covers
+        // ALL 23 generic names in map order.
+        expect(GENERIC_COMPONENTS.map(([name, component]) => svgIcons[name] === component)).toEqual(
+            new Array(23).fill(true)
+        );
+        // …and the generic block is exactly the 23 pinned names (map head)
+        expect(Object.keys(svgIcons).slice(0, 23)).toEqual(GENERIC_NAMES);
+    });
+
+    it('renders every THEMED icon on the flat-design shell and delegates to svgIcon byte-identically', () => {
+        // R2: the generic entries are components (not factories) — they are
+        // pinned by identity above and skipped here; the remaining 184
+        // themed entries keep the full flat-shell + delegation contract.
+        let themed = 0;
+        for (const [name, entry] of Object.entries(svgIcons)) {
+            if (GENERIC_NAMES.includes(name)) continue;
+            themed += 1;
+            const factory = entry as SvgIconFactory;
             const markup = factory();
             // Standalone-SVG shell: opens with `<svg ` and closes with `</svg>`
             expect(markup.startsWith('<svg ')).toBe(true);
@@ -746,12 +833,8 @@ describe('svgIcons built-in set', () => {
             // through the LIVE registry to the exact same string.
             expect(svgIcon(name)).toBe(markup);
         }
-    });
-
-    it('pins the exact full output strings for check, plus and menu', () => {
-        expect(svgIcons.check()).toBe(CHECK);
-        expect(svgIcons.plus()).toBe(PLUS);
-        expect(svgIcons.menu()).toBe(MENU);
+        // 207 total − 23 generic components = 184 themed factories pinned
+        expect(themed).toBe(184);
     });
 
     it('pins the exact full output strings for sword, gem and crown', () => {
@@ -812,10 +895,9 @@ describe('svgIcons built-in set', () => {
         expect(svgIcons.blueberry()).toBe(BLUEBERRY);
     });
 
-    it('wires the distinctive geometry per name (312 fragment spot checks)', () => {
-        // Material favorite/search geometry — heart lens and search handle
-        expect(svgIcons.heart()).toContain('M12 21.35');
-        expect(svgIcons.search()).toContain('M15.5 14h');
+    it('wires the distinctive geometry per name (fragment spot checks)', () => {
+        // R2: the former heart/search generic fragments left with the
+        // migrated geometry — themed fragments only below.
 
         // ── fantasy subset — the FANTASY-REDRAW originals ─────────────────
         // Every fragment below is transcribed verbatim from the module

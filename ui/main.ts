@@ -1,10 +1,18 @@
 // ============================================================================
 // ui/main.ts — bootstrap for the @userfiction/visual icon gallery
 // ============================================================================
-// Vanilla DOM app (no React, no backend, no fetch): enumerates every built-in
-// icon through the package's OWN string layer and renders one card per icon —
+// Vanilla DOM app (no backend, no fetch): enumerates every built-in icon
+// through the package's OWN discovery map and renders one card per icon —
 // rendered SVG, registry name, click-to-copy of the RAW HTML (the standalone
 // <svg …> markup, ready for pasting into any HTML surface).
+//
+// R2 GENERIC MIGRATION: the 23 generic map entries are @rightless/icons
+// REACT COMPONENTS (builtins.ts SvgIconEntry union) — the gallery
+// stringifies them with renderToStaticMarkup so the innerHTML pipeline and
+// the copy-to-clipboard contract stay identical for every card; the themed
+// entries remain string factories rendered verbatim. React/react-dom enter
+// the bundle for that one purpose (the old "no React" constraint no longer
+// holds — the generic glyphs ARE React components now).
 //
 // Controls (all state in-memory; theme + color persist to localStorage):
 //   set filter     — All / Generic / Fantasy / Flags / Animals / Fruits /
@@ -16,14 +24,16 @@
 //   theme          — Auto (follows prefers-color-scheme, live) / Light / Dark
 //
 // IMPORT CONTRACT: the UI deep-imports '../src/icons/builtins' (NOT the
-// package barrel). The barrel also re-exports react.tsx, which imports
-// 'react' — the vanilla showcase must not drag React into its bundle.
-// Importing the svgIcons map both registers every built-in into the shared
-// registry (see builtins.ts REGISTRY VISIBILITY) and guarantees nothing is
-// dropped by tree-shaking: every factory is referenced from this module.
+// package barrel). Importing the svgIcons map guarantees nothing is dropped
+// by tree-shaking: every entry is referenced from this module. (The barrel
+// would also drag the whole themed catalog through icons/index.ts — the
+// deep import keeps the load path explicit.)
 // ============================================================================
 
+import React from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
 import { svgIcons } from '../src/icons/builtins';
+import type { SvgIconComponent, SvgIconEntry } from '../src/icons/builtins';
 import type { SvgIconFactory } from '../src/icons/svg-icon';
 
 // The static shell (index.html) must provide these mounts; a missing id is a
@@ -36,12 +46,27 @@ if (!galleryMount || !toolbarMount || !toast) {
 }
 
 // Built-ins, enumerated from the map (single source of truth for names AND
-// factories — no duplicated name list in the UI). Object.keys + index lookup
+// entries — no duplicated name list in the UI). Object.keys + index lookup
 // instead of Object.entries: the shared tsconfig lib stops at es2015
 // (tsconfig.json line 14) and Object.entries needs es2017.
-const builtins: Array<[string, SvgIconFactory]> = Object.keys(svgIcons).map(
-    (name) => [name, svgIcons[name]] as [string, SvgIconFactory]
+const builtins: Array<[string, SvgIconEntry]> = Object.keys(svgIcons).map(
+    (name) => [name, svgIcons[name]] as [string, SvgIconEntry]
 );
+
+// R2 discriminator: the GENERIC subset names (the SUBSET_NAMES 'Generic' row
+// below) are exactly the @rightless/icons COMPONENT entries of the map —
+// every other name is a themed string factory. Membership (not typeof) is
+// the discriminator because both value kinds are functions.
+const isGenericEntry = (name: string): boolean => nameSubset[name] === 'Generic';
+
+// Stringifies ONE map entry at the requested preview size: components go
+// through renderToStaticMarkup (rightless IconBase shell — stroke family,
+// numeric size → unitless width/height), factories through their own call
+// (visual flat shell — fill="currentColor", number → '<n>px').
+const renderEntry = (name: string, entry: SvgIconEntry, size: number): string =>
+    isGenericEntry(name)
+        ? renderToStaticMarkup(React.createElement(entry as SvgIconComponent, { size }))
+        : (entry as SvgIconFactory)({ size });
 
 // ── subsets: explicit name→set membership (self-documenting, survives any
 // future reordering of the svgIcons map; 'All' is the unfiltered view) ──────
@@ -359,7 +384,7 @@ const renderToolbar = (): void => {
 const renderGallery = (): void => {
     galleryMount.textContent = '';
 
-    arrayEach(builtins, ([name, factory]) => {
+    arrayEach(builtins, ([name, entry]) => {
         // Subset filter: 'All' shows every built-in, otherwise membership
         // comes from the explicit name→subset table above
         if (currentSubset !== 'All' && nameSubset[name] !== currentSubset) return;
@@ -370,12 +395,14 @@ const renderGallery = (): void => {
         // a11y: the card IS a button whose accessible name is the icon name
         card.setAttribute('aria-label', `Copy ${name} icon HTML`);
 
-        // Icon well: the factory returns a full standalone <svg …> string —
-        // injected verbatim (package-authored markup, same trust boundary as
-        // the library itself). Color comes from --icon-color via currentColor.
+        // Icon well: renderEntry returns a full standalone <svg …> string
+        // (component entries via renderToStaticMarkup, factory entries
+        // verbatim) — injected as-is (markup authored by the package, same
+        // trust boundary as the library itself). Color comes from
+        // --icon-color via currentColor.
         const well = document.createElement('span');
         well.className = 'well';
-        well.innerHTML = factory({ size: currentSize });
+        well.innerHTML = renderEntry(name, entry, currentSize);
         card.appendChild(well);
 
         const nameNode = document.createElement('span');
@@ -384,10 +411,15 @@ const renderGallery = (): void => {
         card.appendChild(nameNode);
 
         // Click → copy the RAW HTML: the DEFAULT-size standalone markup
-        // (size: default '1em' scales with the consumer's font, the most
-        // reusable form for pasting into any HTML surface)
+        // (component entries render at rightless IconBase's default size,
+        // factories at '1em' — the most reusable form for pasting into any
+        // HTML surface)
         card.addEventListener('click', () => {
-            copyText(factory());
+            copyText(
+                isGenericEntry(name)
+                    ? renderToStaticMarkup(React.createElement(entry as SvgIconComponent))
+                    : (entry as SvgIconFactory)()
+            );
             showToast(`Copied ${name} HTML`);
         });
 

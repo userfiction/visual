@@ -10,10 +10,11 @@
 //   icons/svg-icon.ts  — string layer machinery (iconRegistry, svgIcon,
 //                        svgIconDataUri, createSvgIcon, flatPath)
 //   icons/react.tsx    — React layer machinery (IconBase, VisualIcon)
-//   icons/generic/     — GENERIC icon set, one .ts file per icon (geometry +
-//                        svg factory + React component), sub-barreled
+//   generic            — R2: migrated to @rightless/icons; the 23 component
+//                        names are re-exported through icons/index.ts
 //   icons/fantasy/     — FANTASY icon set (sword, wand, …), same pattern
 //   icons/builtins.ts  — svgIcons discovery map over every built-in
+//                        (generic components + themed factories)
 // ============================================================================
 
 export * from './icons';

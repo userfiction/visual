@@ -37,17 +37,18 @@
 //      renderGallery + renderToolbar — main.ts lines 247–251); switching
 //      back to All re-pins the full 207 gallery.
 //   5. RENDERED SVGs: every card of every pinned view (the unfiltered All
-//      parity sweep + Fantasy/Flags/Sky/Animals) holds EXACTLY the known
-//      factory's output — svgIcons[name]({ size }) compared byte-for-byte
-//      through an IDENTICAL jsdom innerHTML set→get round-trip (same input
-//      string → same parse+serialize, so equality is exact by construction),
-//      plus explicit per-card pins: xmlns attribute + namespaceURI, viewBox
-//      '0 0 24 24' (svg-icon.ts DEFAULT_VIEW_BOX, line 81), width/height
-//      `${size}px` (resolveSize: number → px, line 179), fill 'currentColor'.
-//      Chameleon / ceremonialBanner / aurora are ADDITIONALLY pinned against
-//      independently composed strings (svg-icon shell + the exported ICON_*
-//      definition constant — same composition pattern as the ICON_LIGHTNING
-//      pin in ../src/icons/icons.test.ts).
+//      parity sweep + Fantasy/Flags/Sky/Animals/Generic) holds EXACTLY the
+//      known entry's output — THEMED cards compare svgIcons[name]({ size })
+//      byte-for-byte through an IDENTICAL jsdom innerHTML set→get
+//      round-trip; GENERIC cards (R2: @rightless/icons React components)
+//      compare renderToStaticMarkup(component, { size }) through the same
+//      round-trip, with the stroke shell (unitless numeric width/height,
+//      fill="none", stroke family) pinned individually + the 'check' card
+//      pinned against a hand-derived literal. Explicit per-card pins also
+//      carry xmlns attribute + namespaceURI, viewBox '0 0 24 24', size and
+//      fill per shell kind. Chameleon / ceremonialBanner / aurora are
+//      ADDITIONALLY pinned against independently composed strings
+//      (svg-icon shell + the exported ICON_* definition constant).
 //   6. SIZE SWITCHING: 16/24/32/48 re-render all Animals (60), Flags (24)
 //      and Sky (30) cards at the exact new px size (full factory equality
 //      per card per size) while the name membership, the count label and the
@@ -72,6 +73,13 @@
 // ============================================================================
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import React from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+// R2: the Generic entries are @rightless/icons React components — the test
+// pins one of them independently of the gallery's own module cycle.
+import { CheckIcon } from '@rightless/icons';
+import type { SvgIconComponent, SvgIconEntry } from '../src/icons/builtins';
+import type { SvgIconFactory } from '../src/icons/svg-icon';
 
 // Definition constants for the independent-composition copy pins: the copy
 // tests compose the exact default-size standalone markup from the definition
@@ -188,6 +196,22 @@ const AURORA_DEFAULT_SVG = `${svgShell('1em')}${ICON_AURORA}</svg>`;
 const AURORA_32PX_SVG = `${svgShell('32px')}${ICON_AURORA}</svg>`;
 const AURORA_48PX_SVG = `${svgShell('48px')}${ICON_AURORA}</svg>`;
 
+// ── R2 generic pins (@rightless/icons stroke shell) ──────────────────────────
+// Generic cards render through rightless's IconBase STROKE shell via
+// renderToStaticMarkup — unitless numeric width/height (React), fill="none",
+// stroke family at weight 2, then the a11y/data-icon defaults. CHECK_SVG_*
+// are hand-derived from @rightless/icons definitions (ICON_CHECK = one
+// strokePath 'M4 12 L10 18 L20 6') + the IconBase prop order — the RAW
+// renderToStaticMarkup form (self-closing path kept) feeds the COPY pin, the
+// happy-dom parse→serialize form (paired end tags, same normalization the
+// themed pins rely on) feeds the innerHTML pins.
+const RIGHTLESS_STROKE =
+    'fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"';
+const CHECK_SVG_DEFAULT =
+    `<svg width="16" height="16" viewBox="0 0 24 24" ${RIGHTLESS_STROKE} aria-hidden="true" focusable="false" data-icon="check"><path d="M4 12 L10 18 L20 6" ${RIGHTLESS_STROKE}/></svg>`;
+const CHECK_SVG_32_RAW = CHECK_SVG_DEFAULT.replace('width="16" height="16"', 'width="32" height="32"');
+const CHECK_SVG_32_DOM = CHECK_SVG_32_RAW.replace('/></svg>', '></path></svg>');
+
 // ── window.matchMedia shim ───────────────────────────────────────────────────
 // The installed jsdom build exposes no window.matchMedia, but main.ts reads it
 // at import (line 126: the prefers-color-scheme query) and registers a change
@@ -216,7 +240,7 @@ const installMatchMediaShim = (): void => {
 // ── fresh-shell bootstrap (see header) ───────────────────────────────────────
 
 const bootMain = async (): Promise<{
-    svgIcons: { [name: string]: (options?: { size?: string | number }) => string };
+    svgIcons: { [name: string]: SvgIconEntry };
 }> => {
     // Wipe the previous test's DOM, then rebuild the three mounts EXACTLY as
     // ui/index.html provides them (lines 55, 59, 68 — ids + classes/attrs)
@@ -244,7 +268,7 @@ const bootMain = async (): Promise<{
     // import graph for THIS cycle, so this handle IS the map the UI renders
     // from — the "known factories" every rendered SVG is compared against.
     const icons = (await import('../src/icons/builtins')) as {
-        svgIcons: { [name: string]: (options?: { size?: string | number }) => string };
+        svgIcons: { [name: string]: SvgIconEntry };
     };
     return { svgIcons: icons.svgIcons };
 };
@@ -288,13 +312,13 @@ const domHtml = (markup: string): string => {
     return probe.innerHTML;
 };
 
-// Full exactness pin for ONE rendered card: the .well holds ONLY the icon's
-// <svg>, namespace-correct, with the exact shell attributes (viewBox/size/
-// fill pinned individually per the render contract), and its innerHTML equals
-// the known factory's output for the current size byte-for-byte.
+// Full exactness pin for ONE rendered THEMED card: the .well holds ONLY the
+// icon's <svg>, namespace-correct, with the exact shell attributes (viewBox/
+// size/fill pinned individually per the render contract), and its innerHTML
+// equals the known factory's output for the current size byte-for-byte.
 const expectCardSvg = (
     card: HTMLButtonElement,
-    factory: (options?: { size?: string | number }) => string,
+    factory: SvgIconFactory,
     size: number
 ): void => {
     const well = card.querySelector('.well') as HTMLElement;
@@ -307,6 +331,32 @@ const expectCardSvg = (
     expect(svg.getAttribute('height')).toBe(`${size}px`);
     expect(svg.getAttribute('fill')).toBe('currentColor');
     expect(well.innerHTML).toBe(domHtml(factory({ size })));
+};
+
+// R2 counterpart for ONE rendered GENERIC card (@rightless/icons component):
+// same single-svg/well contract, but the rightless STROKE shell — unitless
+// numeric width/height (React renders numbers without units), fill="none",
+// stroke family at weight 2, data-icon carries the machine name — and the
+// innerHTML equals the component's static markup at the current size
+// byte-for-byte (same renderToStaticMarkup pipeline main.ts runs).
+const expectGenericCardSvg = (
+    card: HTMLButtonElement,
+    component: SvgIconComponent,
+    name: string,
+    size: number
+): void => {
+    const well = card.querySelector('.well') as HTMLElement;
+    expect(well.children.length).toBe(1);
+    const svg = well.firstElementChild as Element;
+    expect(svg.namespaceURI).toBe('http://www.w3.org/2000/svg');
+    expect(svg.getAttribute('data-icon')).toBe(name);
+    expect(svg.getAttribute('width')).toBe(`${size}`);
+    expect(svg.getAttribute('height')).toBe(`${size}`);
+    expect(svg.getAttribute('viewBox')).toBe('0 0 24 24');
+    expect(svg.getAttribute('fill')).toBe('none');
+    expect(svg.getAttribute('stroke')).toBe('currentColor');
+    expect(svg.getAttribute('stroke-width')).toBe('2');
+    expect(well.innerHTML).toBe(domHtml(renderToStaticMarkup(React.createElement(component, { size }))));
 };
 
 // Copy+toast pin for ONE card (the chameleon test template, parameterized):
@@ -432,17 +482,41 @@ describe(
         expect(cardAriaLabels()).toEqual(ALL_NAMES.map((name) => `Copy ${name} icon HTML`));
     });
 
-    it('renders every one of the 207 All cards from its known factory with the exact 32px shell', async () => {
+    it('renders every one of the 207 All cards from its known entry with the exact 32px shell', async () => {
         const { svgIcons } = await bootMain();
 
         // Full parity sweep over the UNFILTERED view at the boot size: card
-        // position N must render exactly svgIcons[ALL_NAMES[N]]({ size: 32 })
-        // — pins map order ↔ gallery order ↔ factory binding in one shot.
+        // position N must render exactly the entry ALL_NAMES[N] produces at
+        // size 32 — themed factories via their string output, generic
+        // @rightless/icons components via their static markup (R2) — pins
+        // map order ↔ gallery order ↔ entry binding in one shot.
         const galleryCards = cards();
         expect(galleryCards.length).toBe(ALL_COUNT);
         for (let index = 0; index < ALL_NAMES.length; index += 1) {
-            expectCardSvg(galleryCards[index], svgIcons[ALL_NAMES[index]], 32);
+            const name = ALL_NAMES[index];
+            const entry = svgIcons[name];
+            if (GENERIC.includes(name)) {
+                expectGenericCardSvg(galleryCards[index], entry as SvgIconComponent, name, 32);
+            } else {
+                expectCardSvg(galleryCards[index], entry as SvgIconFactory, 32);
+            }
         }
+    });
+
+    it('the Generic filter shows exactly the 23 generic names in builtins order with a "23 icons" count and the rightless stroke shell', async () => {
+        await bootMain();
+        clickSegment('Generic');
+
+        expect(countText()).toBe('23 icons');
+        expect(cardNames()).toEqual(GENERIC);
+        expect(cardAriaLabels()).toEqual(GENERIC.map((name) => `Copy ${name} icon HTML`));
+
+        // Independent literal pin on the head generic card: 'check' renders
+        // the rightless CheckIcon geometry at the boot size — hand-derived
+        // from @rightless/icons definitions + the IconBase prop order, NOT
+        // composed from the DOM.
+        const checkWell = cards()[0].querySelector('.well') as HTMLElement;
+        expect(checkWell.innerHTML).toBe(CHECK_SVG_32_DOM);
     });
 
     it('the Fantasy filter shows exactly the 30 fantasy names in builtins order with a "30 icons" count', async () => {
@@ -540,7 +614,7 @@ describe(
         const galleryCards = cards();
         expect(galleryCards.length).toBe(30);
         for (let index = 0; index < FANTASY.length; index += 1) {
-            expectCardSvg(galleryCards[index], svgIcons[FANTASY[index]], 32);
+            expectCardSvg(galleryCards[index], svgIcons[FANTASY[index]] as SvgIconFactory, 32);
         }
     });
 
@@ -551,7 +625,7 @@ describe(
         const galleryCards = cards();
         expect(galleryCards.length).toBe(24);
         for (let index = 0; index < FLAGS.length; index += 1) {
-            expectCardSvg(galleryCards[index], svgIcons[FLAGS[index]], 32);
+            expectCardSvg(galleryCards[index], svgIcons[FLAGS[index]] as SvgIconFactory, 32);
         }
 
         // Independent composition cross-check: the factory output the loop
@@ -568,7 +642,7 @@ describe(
         const galleryCards = cards();
         expect(galleryCards.length).toBe(30);
         for (let index = 0; index < SKY.length; index += 1) {
-            expectCardSvg(galleryCards[index], svgIcons[SKY[index]], 32);
+            expectCardSvg(galleryCards[index], svgIcons[SKY[index]] as SvgIconFactory, 32);
         }
 
         // Independent composition cross-check: the factory output the loop
@@ -584,7 +658,7 @@ describe(
         const galleryCards = cards();
         expect(galleryCards.length).toBe(60);
         for (let index = 0; index < ANIMALS.length; index += 1) {
-            expectCardSvg(galleryCards[index], svgIcons[ANIMALS[index]], 32);
+            expectCardSvg(galleryCards[index], svgIcons[ANIMALS[index]] as SvgIconFactory, 32);
         }
 
         // Independent composition cross-check: the factory output the loop
@@ -614,7 +688,7 @@ describe(
             // EVERY card re-rendered at the exact new size from its factory
             const galleryCards = cards();
             for (let index = 0; index < ANIMALS.length; index += 1) {
-                expectCardSvg(galleryCards[index], svgIcons[ANIMALS[index]], size);
+                expectCardSvg(galleryCards[index], svgIcons[ANIMALS[index]] as SvgIconFactory, size);
             }
         }
 
@@ -643,7 +717,7 @@ describe(
             // EVERY card re-rendered at the exact new size from its factory
             const galleryCards = cards();
             for (let index = 0; index < FLAGS.length; index += 1) {
-                expectCardSvg(galleryCards[index], svgIcons[FLAGS[index]], size);
+                expectCardSvg(galleryCards[index], svgIcons[FLAGS[index]] as SvgIconFactory, size);
             }
         }
 
@@ -672,7 +746,7 @@ describe(
             // EVERY card re-rendered at the exact new size from its factory
             const galleryCards = cards();
             for (let index = 0; index < SKY.length; index += 1) {
-                expectCardSvg(galleryCards[index], svgIcons[SKY[index]], size);
+                expectCardSvg(galleryCards[index], svgIcons[SKY[index]] as SvgIconFactory, size);
             }
         }
 
@@ -707,6 +781,19 @@ describe(
             'Copy aurora icon HTML',
             AURORA_DEFAULT_SVG,
             'Copied aurora HTML'
+        );
+    });
+
+    it('clicking the check card (generic component entry, R2) copies the default-size static markup and shows the toast for exactly 1600ms', async () => {
+        await bootMain();
+        // Generic entries copy the renderToStaticMarkup DEFAULT render (no
+        // size prop → rightless IconBase default 16, unitless) — exact
+        // literal pin derived from the rightless definitions.
+        await expectCardCopyAndToast(
+            'Generic',
+            'Copy check icon HTML',
+            CHECK_SVG_DEFAULT,
+            'Copied check HTML'
         );
     });
 

@@ -8,13 +8,12 @@
  *                      + createSvgIcon (register-and-bind factory helper)
  *                      + flatPath (shared flat-design markup helper)
  *   react.tsx        — React shell machinery (IconBase/VisualIcon/props)
- *   generic/*.ts     — ONE FILE PER GENERIC ICON (check.ts, close.ts, …):
- *                      each exports the ICON_<NAME> geometry, the svg<Name>
- *                      string factory and the <Name>Icon React component;
- *                      generic/index.ts is the sub-barrel
+ *   generic          — R2: DELETED — the 23 generic glyphs migrated to
+ *                      @rightless/icons (React components; builtins.ts
+ *                      re-exports them into the svgIcons map)
  *   fantasy/*.ts     — same per-icon pattern for the fantasy set (sword,
  *                      wand, …); fantasy/index.ts is the sub-barrel
- *   builtins.ts      — the svgIcons discovery map over ALL per-icon files
+ *   builtins.ts      — the svgIcons discovery map over ALL entries
  *
  * REGISTRY: backed by `objectRegistry` from @presource/core
  * (packages/presource/core/src/object/registry.ts) — the same backing
@@ -77,12 +76,14 @@ export const iconRegistry = objectRegistry() as IconRegistryAccessor;
 
 // Default coordinate system shared by svgIcon (lookup fallback), createSvgIcon
 // (creation default) and react.tsx (IconBase default). 24×24 matches every
-// built-in icon (see the generic/ and fantasy/ per-icon files).
+// built-in icon (see the themed per-icon files; the generic set migrated to
+// @rightless/icons, whose components also draw on 24×24).
 export const DEFAULT_VIEW_BOX = '0 0 24 24';
 
 /**
  * flatPath — shared FLAT-DESIGN markup helper for the per-icon definition
- * files (generic/*.ts, fantasy/*.ts).
+ * files (the themed per-icon files; the generic set migrated to
+ * @rightless/icons in R2).
  *
  * Wraps one path's `d` attribute with the per-element presentation attributes
  * every icon in this package carries (see the flat-design convention in each
